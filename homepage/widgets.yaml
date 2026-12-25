@@ -1,0 +1,11 @@
+# Kopfzeile. Weitere: https://gethomepage.dev/widgets/
+- resources:
+    label: Server
+    cpu: true
+    memory: true
+    disk: /
+- datetime:
+    text_size: xl
+    format:
+      dateStyle: short
+      timeStyle: short

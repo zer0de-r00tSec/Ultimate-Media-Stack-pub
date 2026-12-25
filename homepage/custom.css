@@ -1,0 +1,26 @@
+/* Schwarz mit leuchtendem Grün. Farbe ändern: nur --neon anpassen. */
+:root {
+  --neon: 57 255 20;
+}
+
+/* Kacheln */
+.service-card,
+.bookmark > a {
+  background: rgb(5 10 5 / 0.8) !important;
+  border: 1px solid rgb(var(--neon) / 0.35);
+  border-radius: 10px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.service-card:hover,
+.bookmark > a:hover {
+  border-color: rgb(var(--neon) / 0.9);
+  box-shadow: 0 0 14px rgb(var(--neon) / 0.35);
+}
+
+/* Überschriften der Gruppen */
+.service-group-name,
+.bookmark-group-name {
+  color: rgb(var(--neon)) !important;
+  text-shadow: 0 0 10px rgb(var(--neon) / 0.6), 0 0 3px #000;
+}

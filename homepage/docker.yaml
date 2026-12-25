@@ -1,0 +1,4 @@
+# Zugriff auf Docker nur über den Filter socket-proxy
+stack:
+  host: socket-proxy
+  port: 2375

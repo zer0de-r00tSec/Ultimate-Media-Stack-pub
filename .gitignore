@@ -1,0 +1,5 @@
+# Zugangsdaten und Laufzeitdaten
+.env
+vpn.env
+/config/
+/data/

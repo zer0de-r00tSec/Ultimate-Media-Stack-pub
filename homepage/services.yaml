@@ -1,0 +1,20 @@
+# Systeme im Heimnetz. Die Container des Stacks erscheinen von selbst.
+# setup.sh kopiert diese Vorlage nach config/homepage/. Dort bearbeiten, nicht hier.
+# Danach: docker compose restart homepage
+#
+# Raute am Zeilenanfang entfernen und Adressen anpassen:
+#
+# - Eigene Systeme:
+#     - Router:
+#         icon: mdi-router-wireless-#39ff14
+#         href: http://192.168.178.1
+#         description: FRITZ!Box
+#         ping: 192.168.178.1
+#     - NAS:
+#         icon: mdi-nas-#39ff14
+#         href: http://192.168.178.20:5000
+#         description: Dateien und Backups
+#         ping: 192.168.178.20
+#     - Drucker:
+#         icon: mdi-printer-#39ff14
+#         ping: 192.168.178.35

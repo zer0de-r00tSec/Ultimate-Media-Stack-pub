@@ -1,0 +1,50 @@
+# Leitet qBittorrent und SABnzbd durch ein VPN (Gluetun).
+#
+# Einschalten: in der .env
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.vpn.yml
+# Zugangsdaten: vpn.env (Vorlage: vpn.env.example)
+#
+# Ist das VPN weg, haben beide Downloader kein Internet (Kill-Switch von Gluetun).
+
+services:
+
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    env_file:
+      - vpn.env
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./config/gluetun:/gluetun
+    ports:
+      - 8080:8080                           # qBittorrent
+      - 8085:8085                           # SABnzbd
+    networks:
+      media:
+        aliases:                            # Namen bleiben für Radarr & Co. gleich
+          - qbittorrent
+          - sabnzbd
+    restart: unless-stopped
+
+  qbittorrent:
+    network_mode: service:gluetun
+    networks: !reset null
+    ports: !reset null
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true
+
+  sabnzbd:
+    network_mode: service:gluetun
+    networks: !reset null
+    ports: !reset null
+    depends_on:
+      gluetun:
+        condition: service_healthy
+        restart: true

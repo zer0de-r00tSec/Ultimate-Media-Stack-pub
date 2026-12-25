@@ -1,0 +1,32 @@
+name: Wiki veröffentlichen
+
+# Überträgt wiki/ ins GitHub-Wiki. Änderungen an diesen Seiten gehören hierher,
+# direkt im Wiki bearbeitete Fassungen werden beim nächsten Lauf überschrieben.
+on:
+  push:
+    branches: [main]
+    paths:
+      - wiki/**
+      - scripts/publish-wiki.sh
+      - .github/workflows/wiki.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wiki
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Seiten übertragen
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          WIKI_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.wiki.git
+        run: ./scripts/publish-wiki.sh "$WIKI_URL"

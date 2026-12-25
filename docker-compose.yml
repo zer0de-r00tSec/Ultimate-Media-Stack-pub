@@ -1,0 +1,614 @@
+# Ultimate Media Stack
+#
+# Start:            ./setup.sh && docker compose up -d
+# Einstellungen:    .env (Vorlage: .env.example)
+# VPN zuschalten:   docker-compose.vpn.yml, siehe COMPOSE_FILE in der .env
+# Extra-Container:  COMPOSE_PROFILES in der .env
+#
+# Alle Container liegen im selben Netzwerk und erreichen sich über ihren Namen,
+# z. B. http://radarr:7878 oder http://qbittorrent:8080 (mit und ohne VPN gleich).
+# Downloads und Medien liegen gemeinsam unter /data, damit Hardlinks funktionieren.
+
+x-common: &common
+  restart: unless-stopped
+  networks:
+    - media
+
+x-env: &env
+  PUID: ${PUID:-1000}
+  PGID: ${PGID:-1000}
+  TZ: ${TZ:-Europe/Berlin}
+
+services:
+
+  # ─── Downloader ────────────────────────────────────────────────────────────
+
+  qbittorrent:                              # Torrent-Client
+    <<: *common
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    environment:
+      <<: *env
+      WEBUI_PORT: 8080
+      TORRENTING_PORT: 6881
+    labels:
+      homarr.name: qBittorrent
+      homarr.href: http://${SERVER_HOST:-localhost}:8080
+      homarr.group: Downloads
+      homarr.description: Torrent-Client
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/qbittorrent.svg
+      homarr.ping: http://qbittorrent:8080
+      homarr.integration: qBittorrent
+      homarr.widget: downloads
+      homepage.name: qBittorrent
+      homepage.group: Downloads
+      homepage.href: http://${SERVER_HOST:-localhost}:8080
+      homepage.description: Torrent-Client
+      homepage.icon: qbittorrent.svg
+    volumes:
+      - ./config/qbittorrent:/config
+      - ./scripts/qbittorrent-init.sh:/custom-cont-init.d/qbittorrent-init.sh:ro  # Speicherort unter /data
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 8080:8080
+      - 6881:6881
+      - 6881:6881/udp
+
+  sabnzbd:                                  # Usenet-Client
+    <<: *common
+    image: lscr.io/linuxserver/sabnzbd:latest
+    container_name: sabnzbd
+    environment:
+      <<: *env
+    labels:
+      homarr.name: SABnzbd
+      homarr.href: http://${SERVER_HOST:-localhost}:8085
+      homarr.group: Downloads
+      homarr.description: Usenet-Client
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/sabnzbd.svg
+      homarr.ping: http://sabnzbd:8085
+      homarr.integration: sabNzbd
+      homarr.widget: downloads
+      homepage.name: SABnzbd
+      homepage.group: Downloads
+      homepage.href: http://${SERVER_HOST:-localhost}:8085
+      homepage.description: Usenet-Client
+      homepage.icon: sabnzbd.svg
+    volumes:
+      - ./config/sabnzbd:/config
+      - ./scripts/sabnzbd-init.sh:/custom-cont-init.d/sabnzbd-init.sh:ro  # Port 8085, Speicherort
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 8085:8085
+
+  # ─── Verwaltung ────────────────────────────────────────────────────────────
+
+  prowlarr:                                 # Indexer für alle *arr-Apps
+    <<: *common
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    environment:
+      <<: *env
+      PROWLARR__AUTH__METHOD: Forms
+      PROWLARR__AUTH__REQUIRED: ${ARR_LOGIN:-DisabledForLocalAddresses}
+    labels:
+      homarr.name: Prowlarr
+      homarr.href: http://${SERVER_HOST:-localhost}:9696
+      homarr.group: Verwaltung
+      homarr.description: Indexer
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/prowlarr.svg
+      homarr.ping: http://prowlarr:9696
+      homarr.integration: prowlarr
+      homarr.widget: indexerManager
+      homepage.name: Prowlarr
+      homepage.group: Verwaltung
+      homepage.href: http://${SERVER_HOST:-localhost}:9696
+      homepage.description: Indexer
+      homepage.icon: prowlarr.svg
+    volumes:
+      - ./config/prowlarr:/config
+    ports:
+      - 9696:9696
+
+  radarr:                                   # Filme
+    <<: *common
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    environment:
+      <<: *env
+      RADARR__AUTH__METHOD: Forms
+      RADARR__AUTH__REQUIRED: ${ARR_LOGIN:-DisabledForLocalAddresses}
+    labels:
+      homarr.name: Radarr
+      homarr.href: http://${SERVER_HOST:-localhost}:7878
+      homarr.group: Verwaltung
+      homarr.description: Filme
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/radarr.svg
+      homarr.ping: http://radarr:7878
+      homarr.integration: radarr
+      homepage.name: Radarr
+      homepage.group: Verwaltung
+      homepage.href: http://${SERVER_HOST:-localhost}:7878
+      homepage.description: Filme
+      homepage.icon: radarr.svg
+    volumes:
+      - ./config/radarr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 7878:7878
+
+  sonarr:                                   # Serien
+    <<: *common
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    environment:
+      <<: *env
+      SONARR__AUTH__METHOD: Forms
+      SONARR__AUTH__REQUIRED: ${ARR_LOGIN:-DisabledForLocalAddresses}
+    labels:
+      homarr.name: Sonarr
+      homarr.href: http://${SERVER_HOST:-localhost}:8989
+      homarr.group: Verwaltung
+      homarr.description: Serien
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/sonarr.svg
+      homarr.ping: http://sonarr:8989
+      homarr.integration: sonarr
+      homepage.name: Sonarr
+      homepage.group: Verwaltung
+      homepage.href: http://${SERVER_HOST:-localhost}:8989
+      homepage.description: Serien
+      homepage.icon: sonarr.svg
+    volumes:
+      - ./config/sonarr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 8989:8989
+
+  lidarr:                                   # Musik
+    <<: *common
+    profiles: [lidarr]
+    image: lscr.io/linuxserver/lidarr:latest
+    container_name: lidarr
+    environment:
+      <<: *env
+      LIDARR__AUTH__METHOD: Forms
+      LIDARR__AUTH__REQUIRED: ${ARR_LOGIN:-DisabledForLocalAddresses}
+    labels:
+      homarr.name: Lidarr
+      homarr.href: http://${SERVER_HOST:-localhost}:8686
+      homarr.group: Verwaltung
+      homarr.description: Musik
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/lidarr.svg
+      homarr.ping: http://lidarr:8686
+      homarr.integration: lidarr
+      homepage.name: Lidarr
+      homepage.group: Verwaltung
+      homepage.href: http://${SERVER_HOST:-localhost}:8686
+      homepage.description: Musik
+      homepage.icon: lidarr.svg
+    volumes:
+      - ./config/lidarr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 8686:8686
+
+  whisparr:                                 # Erwachseneninhalte
+    <<: *common
+    profiles: [whisparr]
+    image: ghcr.io/hotio/whisparr:latest
+    container_name: whisparr
+    environment:
+      <<: *env
+    labels:
+      homarr.name: Whisparr
+      homarr.href: http://${SERVER_HOST:-localhost}:6969
+      homarr.group: Verwaltung
+      homarr.description: Erwachseneninhalte
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/whisparr.svg
+      homarr.ping: http://whisparr:6969
+      homepage.name: Whisparr
+      homepage.group: Verwaltung
+      homepage.href: http://${SERVER_HOST:-localhost}:6969
+      homepage.description: Erwachseneninhalte
+      homepage.icon: whisparr.svg
+    volumes:
+      - ./config/whisparr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 6969:6969
+
+  bazarr:                                   # Untertitel
+    <<: *common
+    profiles: [bazarr]
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    environment:
+      <<: *env
+    labels:
+      homarr.name: Bazarr
+      homarr.href: http://${SERVER_HOST:-localhost}:6767
+      homarr.group: Verwaltung
+      homarr.description: Untertitel
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/bazarr.svg
+      homarr.ping: http://bazarr:6767
+      homarr.integration: bazarr
+      homepage.name: Bazarr
+      homepage.group: Verwaltung
+      homepage.href: http://${SERVER_HOST:-localhost}:6767
+      homepage.description: Untertitel
+      homepage.icon: bazarr.svg
+    volumes:
+      - ./config/bazarr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 6767:6767
+
+  seerr:                                    # Film- und Serienwünsche
+    <<: *common
+    profiles: [seerr]
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    user: ${PUID:-1000}:${PGID:-1000}
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+    labels:
+      homarr.name: Seerr
+      homarr.href: http://${SERVER_HOST:-localhost}:5055
+      homarr.group: Medien
+      homarr.description: Film- und Serienwünsche
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/seerr.svg
+      homarr.ping: http://seerr:5055
+      homarr.integration: seerr
+      homarr.widget: mediaRequests-requestList
+      homepage.name: Seerr
+      homepage.group: Medien
+      homepage.href: http://${SERVER_HOST:-localhost}:5055
+      homepage.description: Film- und Serienwünsche
+      homepage.icon: seerr.svg
+    volumes:
+      - ./config/seerr:/app/config
+    ports:
+      - 5055:5055
+
+  # ─── Helfer ────────────────────────────────────────────────────────────────
+
+  unpackerr:                                # Entpackt Torrent-Downloads
+    <<: *common
+    profiles: [unpackerr]
+    image: golift/unpackerr:latest
+    container_name: unpackerr
+    user: ${PUID:-1000}:${PGID:-1000}
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      UN_RADARR_0_URL: http://radarr:7878
+      UN_RADARR_0_API_KEY: ${RADARR_API_KEY:-}
+      UN_RADARR_0_PATHS_0: /data/torrents
+      UN_SONARR_0_URL: http://sonarr:8989
+      UN_SONARR_0_API_KEY: ${SONARR_API_KEY:-}
+      UN_SONARR_0_PATHS_0: /data/torrents
+      UN_LIDARR_0_URL: http://lidarr:8686
+      UN_LIDARR_0_API_KEY: ${LIDARR_API_KEY:-}
+      UN_LIDARR_0_PATHS_0: /data/torrents
+    volumes:
+      - ${DATA_DIR:-./data}:/data
+
+  recyclarr:                                # Qualitätsprofile nach TRaSH-Guides
+    <<: *common
+    profiles: [recyclarr]
+    image: ghcr.io/recyclarr/recyclarr:9    # es gibt kein "latest"
+    container_name: recyclarr
+    user: ${PUID:-1000}:${PGID:-1000}
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      RECYCLARR_API_KEY: ${RECYCLARR_API_KEY:-}   # Pflicht, frei wählbar
+      RECYCLARR_AUTH_USERNAME: ${RECYCLARR_USER:-}       # Login der Weboberfläche,
+      RECYCLARR_AUTH_PASSWORD: ${RECYCLARR_PASSWORD:-}   # beide setzen oder beide leer
+    labels:
+      homarr.name: Recyclarr
+      homarr.href: http://${SERVER_HOST:-localhost}:7982
+      homarr.group: Helfer
+      homarr.description: Qualitätsprofile
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/recyclarr.svg
+      homarr.ping: http://recyclarr:7982
+      homepage.name: Recyclarr
+      homepage.group: Helfer
+      homepage.href: http://${SERVER_HOST:-localhost}:7982
+      homepage.description: Qualitätsprofile
+      homepage.icon: recyclarr.svg
+    volumes:
+      - ./config/recyclarr:/config
+    ports:
+      - 7982:7982
+
+  flaresolverr:                             # Cloudflare-Hilfe für Prowlarr
+    <<: *common                             # ohne Login, daher kein offener Port
+    profiles: [flaresolverr]
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+
+  cleanuparr:                               # Räumt hängende Downloads auf
+    <<: *common
+    profiles: [cleanuparr]
+    image: ghcr.io/cleanuparr/cleanuparr:latest
+    container_name: cleanuparr
+    environment:
+      <<: *env
+      PORT: 11011
+    labels:
+      homarr.name: Cleanuparr
+      homarr.href: http://${SERVER_HOST:-localhost}:11011
+      homarr.group: Helfer
+      homarr.description: Räumt hängende Downloads auf
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/cleanuparr.png
+      homarr.ping: http://cleanuparr:11011
+      homepage.name: Cleanuparr
+      homepage.group: Helfer
+      homepage.href: http://${SERVER_HOST:-localhost}:11011
+      homepage.description: Räumt hängende Downloads auf
+      homepage.icon: cleanuparr.png
+    volumes:
+      - ./config/cleanuparr:/config
+      - ${DATA_DIR:-./data}:/data
+    ports:
+      - 11011:11011
+
+  maintainerr:                              # Löscht alte Medien nach Regeln
+    <<: *common
+    profiles: [maintainerr]
+    image: ghcr.io/maintainerr/maintainerr:latest
+    container_name: maintainerr
+    user: ${PUID:-1000}:${PGID:-1000}
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+    labels:
+      homarr.name: Maintainerr
+      homarr.href: http://${SERVER_HOST:-localhost}:6246
+      homarr.group: Helfer
+      homarr.description: Löscht alte Medien nach Regeln
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/maintainerr.svg
+      homarr.ping: http://maintainerr:6246
+      homarr.integration: maintainerr
+      homepage.name: Maintainerr
+      homepage.group: Helfer
+      homepage.href: http://${SERVER_HOST:-localhost}:6246
+      homepage.description: Löscht alte Medien nach Regeln
+      homepage.icon: maintainerr.svg
+    volumes:
+      - ./config/maintainerr:/opt/data
+    ports:
+      - 6246:6246
+
+  autobrr:                                  # Schnelle Reaktion auf neue Torrents
+    <<: *common
+    profiles: [autobrr]
+    image: ghcr.io/autobrr/autobrr:latest
+    container_name: autobrr
+    user: ${PUID:-1000}:${PGID:-1000}
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+    labels:
+      homarr.name: autobrr
+      homarr.href: http://${SERVER_HOST:-localhost}:7474
+      homarr.group: Helfer
+      homarr.description: Schnelle Reaktion auf neue Torrents
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/autobrr.svg
+      homarr.ping: http://autobrr:7474
+      homarr.integration: autobrr
+      homepage.name: autobrr
+      homepage.group: Helfer
+      homepage.href: http://${SERVER_HOST:-localhost}:7474
+      homepage.description: Schnelle Reaktion auf neue Torrents
+      homepage.icon: autobrr.svg
+    volumes:
+      - ./config/autobrr:/config
+    ports:
+      - 7474:7474
+
+  # ─── Medienserver ──────────────────────────────────────────────────────────
+
+  jellyfin:
+    <<: *common
+    profiles: [jellyfin]
+    image: lscr.io/linuxserver/jellyfin:latest
+    container_name: jellyfin
+    environment:
+      <<: *env
+    labels:
+      homarr.name: Jellyfin
+      homarr.href: http://${SERVER_HOST:-localhost}:8096
+      homarr.group: Medien
+      homarr.description: Medienserver
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/jellyfin.svg
+      homarr.ping: http://jellyfin:8096
+      homarr.integration: jellyfin
+      homarr.widget: mediaServer
+      homepage.name: Jellyfin
+      homepage.group: Medien
+      homepage.href: http://${SERVER_HOST:-localhost}:8096
+      homepage.description: Medienserver
+      homepage.icon: jellyfin.svg
+    volumes:
+      - ./config/jellyfin:/config
+      - ${DATA_DIR:-./data}/media:/data/media
+    ports:
+      - 8096:8096
+
+  plex:                                     # http://<Server-IP>:32400/web
+    profiles: [plex]
+    image: lscr.io/linuxserver/plex:latest
+    container_name: plex
+    network_mode: host                      # von Plex empfohlen (Geräte im LAN finden)
+    environment:
+      <<: *env
+      VERSION: docker
+      PLEX_CLAIM: ${PLEX_CLAIM:-}
+    labels:
+      homarr.name: Plex
+      homarr.href: http://${SERVER_HOST:-localhost}:32400/web
+      homarr.group: Medien
+      homarr.description: Medienserver
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/plex.svg
+      homarr.integration: plex
+      homarr.widget: mediaServer
+      homepage.name: Plex
+      homepage.group: Medien
+      homepage.href: http://${SERVER_HOST:-localhost}:32400/web
+      homepage.description: Medienserver
+      homepage.icon: plex.svg
+    volumes:
+      - ./config/plex:/config
+      - ${DATA_DIR:-./data}/media:/data/media
+    restart: unless-stopped
+
+  tautulli:                                 # Plex-Statistik
+    <<: *common
+    profiles: [tautulli]
+    image: lscr.io/linuxserver/tautulli:latest
+    container_name: tautulli
+    environment:
+      <<: *env
+    labels:
+      homarr.name: Tautulli
+      homarr.href: http://${SERVER_HOST:-localhost}:8181
+      homarr.group: Medien
+      homarr.description: Plex-Statistik
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/tautulli.svg
+      homarr.ping: http://tautulli:8181
+      homepage.name: Tautulli
+      homepage.group: Medien
+      homepage.href: http://${SERVER_HOST:-localhost}:8181
+      homepage.description: Plex-Statistik
+      homepage.icon: tautulli.svg
+    volumes:
+      - ./config/tautulli:/config
+    ports:
+      - 8181:8181
+
+  # ─── Betrieb ───────────────────────────────────────────────────────────────
+
+  homarr:                                   # Dashboard: Status, Start/Stop, Links
+    <<: *common
+    image: ghcr.io/homarr-labs/homarr:v2
+    container_name: homarr
+    environment:
+      <<: *env
+      SECRET_ENCRYPTION_KEY: ${HOMARR_SECRET:-}   # legt setup.sh an, danach nie ändern
+      DOCKER_HOSTNAMES: socket-proxy
+      DOCKER_PORTS: 2375
+    labels:
+      homarr.hide: "true"
+      homepage.name: Homarr
+      homepage.group: Betrieb
+      homepage.href: http://${SERVER_HOST:-localhost}:7575
+      homepage.description: Container starten und stoppen
+      homepage.icon: homarr.svg
+    volumes:
+      - ./config/homarr:/appdata
+    ports:
+      - 7575:7575
+    networks:
+      - media
+      - socket
+    depends_on:
+      - socket-proxy
+
+  homepage:                                 # Startseite: Stack und Systeme im LAN
+    <<: *common
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    environment:
+      <<: *env
+      HOMEPAGE_ALLOWED_HOSTS: ${SERVER_HOST:-localhost}:3000,localhost:3000   # erlaubte Adressen im Browser
+    labels:
+      homarr.name: Homepage
+      homarr.href: http://${SERVER_HOST:-localhost}:3000
+      homarr.group: Betrieb
+      homarr.description: Startseite mit allen Systemen im LAN
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/homepage.png
+      homarr.ping: http://homepage:3000
+    volumes:
+      - ./config/homepage:/app/config       # Vorlagen aus ./homepage, kopiert setup.sh
+      - ./config/homepage/images:/app/public/images:ro   # eigenes Hintergrundbild
+    ports:
+      - 3000:3000
+    networks:
+      - media
+      - socket
+    depends_on:
+      - socket-proxy
+
+  socket-proxy:                             # Dashboards dürfen nur ansehen, starten, stoppen
+    image: lscr.io/linuxserver/socket-proxy:latest
+    container_name: socket-proxy
+    environment:
+      CONTAINERS: 1
+      ALLOW_LOGS: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 1
+      POST: 0                               # alles andere bleibt verboten
+      DISABLE_IPV6: 1                       # sonst kein Start auf Servern ohne IPv6
+    labels:
+      homarr.hide: "true"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    read_only: true
+    tmpfs:
+      - /run
+    networks:
+      - socket                              # nur für Homarr und Homepage erreichbar
+    restart: unless-stopped
+
+  heimdall:                                 # Einfache Startseite
+    <<: *common
+    profiles: [heimdall]
+    image: lscr.io/linuxserver/heimdall:latest
+    container_name: heimdall
+    environment:
+      <<: *env
+    volumes:
+      - ./config/heimdall:/config
+    ports:
+      - 80:80
+      - 443:443
+
+  portainer:                                # Container verwalten
+    <<: *common
+    image: portainer/portainer-ce:latest
+    container_name: portainer
+    labels:
+      homarr.name: Portainer
+      homarr.href: http://${SERVER_HOST:-localhost}:9000
+      homarr.group: Betrieb
+      homarr.description: Container verwalten
+      homarr.icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/portainer.svg
+      homarr.ping: http://portainer:9000
+      homepage.name: Portainer
+      homepage.group: Betrieb
+      homepage.href: http://${SERVER_HOST:-localhost}:9000
+      homepage.description: Container verwalten
+      homepage.icon: portainer-alt.svg
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./config/portainer:/data
+    ports:
+      - 9000:9000
+
+  watchtower:                               # Automatische Updates (gepflegter Fork)
+    <<: *common
+    image: nickfedor/watchtower:latest
+    container_name: watchtower
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      WATCHTOWER_CLEANUP: "true"
+      WATCHTOWER_POLL_INTERVAL: 21600       # alle 6 Stunden
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+networks:
+  media:
+  socket:
+    internal: true

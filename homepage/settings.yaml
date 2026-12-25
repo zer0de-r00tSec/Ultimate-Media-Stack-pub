@@ -1,0 +1,33 @@
+# Alle Optionen: https://gethomepage.dev/configs/settings/
+title: Media Stack
+language: de
+theme: dark
+color: neutral
+# Eigenes Bild als config/homepage/images/background.jpg ablegen, dann:
+# docker compose restart homepage. Ohne Bild bleibt der Hintergrund schwarz.
+background:
+  image: /images/background.jpg
+  brightness: 50                  # nur 50, 75, 90 oder 95, kleiner = dunkler
+statusStyle: dot
+disableIndexing: true
+
+# Reihenfolge der Gruppen. Leere Gruppen blendet Homepage aus.
+layout:
+  Eigene Systeme:
+    style: row
+    columns: 4
+  Medien:
+    style: row
+    columns: 4
+  Downloads:
+    style: row
+    columns: 4
+  Verwaltung:
+    style: row
+    columns: 4
+  Helfer:
+    style: row
+    columns: 4
+  Betrieb:
+    style: row
+    columns: 4
